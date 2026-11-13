@@ -214,7 +214,7 @@ packageRouter.get(
       sumOfItems: sumOfItems.toFixed(2),
       totalShipping: totalShipping.toFixed(2),
       totalSelling: totalSelling.toFixed(2),
-      totalProfit: (totalSelling - sumOfItems).toFixed(2),
+      totalProfit: (totalSelling - sumOfItems - totalShipping).toFixed(2),
     });
   }
 );
