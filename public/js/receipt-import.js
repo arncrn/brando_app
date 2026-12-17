@@ -366,20 +366,29 @@
     scheduleReview();
   }
 
-  el('add-line').addEventListener('click', () => addRow('lines', lineFields));
-  el('add-item').addEventListener('click', () => addRow('items', itemFields));
-  el('save').addEventListener('click', () => save(false));
-  el('draft').addEventListener('change', async () => {
+  function assertDraftSize(bytes) {
+    if (bytes > MAX_DRAFT_BYTES) throw new Error('The draft exceeds 200 KB. Split it into smaller drafts.');
+  }
+
+  async function loadDraft(readText, emptyMessage) {
     const ticket = ++loadTicket;
     draft = null;
     el('review').hidden = true;
     scheduleReview();
-    const file = el('draft').files[0];
-    if (!file) return feedback('Select a receipt draft.');
     try {
-      if (file.size > MAX_DRAFT_BYTES) throw new Error('The draft exceeds 200 KB. Split it into smaller drafts.');
-      const value = JSON.parse(await file.text());
+      const text = await readText();
       if (ticket !== loadTicket) return;
+      assertDraftSize(text.length);
+      assertDraftSize(new Blob([text]).size);
+      const trimmed = text.trim();
+      if (!trimmed) return feedback(emptyMessage, 'warning');
+      const block = trimmed.match(/^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i);
+      let value;
+      try {
+        value = JSON.parse(block ? block[1] : trimmed);
+      } catch {
+        throw new Error('Expected valid JSON. Use the draft only, without any surrounding explanation.');
+      }
       const record = (value) => value && typeof value === 'object' && !Array.isArray(value);
       if (!record(value) || value.version !== 1 || !record(value.receipt) ||
           ![value.lines, value.items].every((rows) => Array.isArray(rows) && rows.length <= MAX_ROWS && rows.every(record))) {
@@ -392,6 +401,22 @@
     } catch (error) {
       if (ticket === loadTicket) feedback(`Could not open this draft: ${error.message}`, 'warning');
     }
+  }
+
+  el('add-line').addEventListener('click', () => addRow('lines', lineFields));
+  el('add-item').addEventListener('click', () => addRow('items', itemFields));
+  el('save').addEventListener('click', () => save(false));
+  el('review-paste').addEventListener('click', () => {
+    const text = el('draft-text').value;
+    loadDraft(() => text, 'Paste a receipt draft first.');
+  });
+  el('draft').addEventListener('change', () => {
+    const file = el('draft').files[0];
+    loadDraft(() => {
+      if (!file) return '';
+      assertDraftSize(file.size);
+      return file.text();
+    }, 'Select a receipt draft.');
   });
 
   el('pictures').addEventListener('change', () => {

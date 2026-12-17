@@ -64,3 +64,53 @@ test('opens a Codex draft, fixes a flagged field, and sends approved rows with t
     expect(window.location.search).toMatch(/^\?batch=/);
   } finally { window.close(); }
 });
+
+test.each([
+  ['raw JSON', (json) => json],
+  ['a ChatGPT code block', (json) => `\`\`\`json\n${json}\n\`\`\``],
+])('reviews pasted %s without a file or a save', async (_format, wrap) => {
+  const dom = loadPage();
+  const { window } = dom;
+  const get = (id) => window.document.getElementById(id);
+  const draft = JSON.parse(JSON.stringify(example));
+  draft.items[0].photoFilename = null;
+  draft.items[0].size = null;
+  try {
+    get('import-draft-text').value = wrap(JSON.stringify(draft));
+    get('import-review-paste').click();
+    await until(() => get('import-issues').textContent.includes('items[0].size'));
+    expect(get('import-save').disabled).toBe(true);
+    expect(get('draft-items-0--tagNumber').value).toBe('004812');
+    const size = get('draft-items-0--size');
+    size.value = 'M';
+    size.dispatchEvent(new window.Event('input'));
+    await until(() => !get('import-save').disabled);
+    expect(window.fetch.mock.calls.map(([url]) => url)).toEqual(['/receipts/import/preview', '/receipts/import/preview']);
+    get('import-save').click();
+    await until(() => !get('import-result').hidden);
+    const [url, { body }] = window.fetch.mock.calls[2];
+    expect(url).toBe('/receipts/import');
+    expect(JSON.parse(body).draft.items[0]).toMatchObject({ size: 'M', tagNumber: '004812', photoFilename: null });
+  } finally { window.close(); }
+});
+
+test('a malformed paste cannot save the previously reviewed draft', async () => {
+  const dom = loadPage();
+  const { window } = dom;
+  const get = (id) => window.document.getElementById(id);
+  const draft = JSON.parse(JSON.stringify(example));
+  draft.items[0].photoFilename = null;
+  try {
+    const box = get('import-draft-text');
+    const review = get('import-review-paste');
+    box.value = JSON.stringify(draft);
+    review.click();
+    await until(() => !get('import-save').disabled);
+    box.value = 'Here is the draft:\n{broken JSON}';
+    review.click();
+    await until(() => get('import-feedback').textContent.includes('Expected valid JSON'));
+    expect(get('import-review').hidden).toBe(true);
+    expect(get('import-save').disabled).toBe(true);
+    expect(window.fetch).toHaveBeenCalledTimes(1);
+  } finally { window.close(); }
+});

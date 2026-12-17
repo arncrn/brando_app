@@ -1,11 +1,15 @@
 <main id="receipt-import" class="pb-5" data-photos-configured="{{#if photosConfigured}}yes{{else}}no{{/if}}">
   <h1>Import Receipt</h1>
-  <p>Use Codex to prepare <code>receipt-draft.json</code>. Brando will check the draft before you save it.</p>
+  <p>Paste a draft from ChatGPT or Codex, or choose a JSON file. Brando will check it before you save anything.</p>
   <div id="import-feedback" role="status" aria-live="polite"></div>
   <div id="import-duplicate" hidden></div>
   <fieldset id="import-editor">
     <section class="p-3 border rounded mb-3" id="import-files">
-      <label class="d-block" for="import-draft">Receipt draft (.json)</label>
+      <label class="d-block" for="import-draft-text">Paste draft (JSON)</label>
+      <textarea id="import-draft-text" class="form-control mb-2" rows="5" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="import-paste-help"></textarea>
+      <p class="form-text text-muted" id="import-paste-help">Paste raw JSON or the whole JSON code block from the chat.</p>
+      <button id="import-review-paste" class="btn btn-outline-primary mb-3" type="button">Review pasted draft</button>
+      <label class="d-block" for="import-draft">Or choose a draft file (.json)</label>
       <input id="import-draft" class="form-control mb-3" type="file" accept=".json,application/json">
       <label class="d-block" for="import-pictures">Inventory photos (optional; multiple JPEGs or PNGs)</label>
       <input id="import-pictures" class="form-control" type="file" multiple accept="image/jpeg,image/png,.jpg,.jpeg,.png">
