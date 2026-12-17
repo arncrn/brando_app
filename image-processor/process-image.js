@@ -6,7 +6,7 @@ const getStream = require('get-stream');
 
 const modifyImage = async (image) => {
   if (!image) return false;
-  const file = await Jimp.read(Buffer.from(image.buffer, 'base64'))
+  const file = await Jimp.read(image)
     .then(async image => {
       image.scaleToFit(500, 900);
       image.quality(80);

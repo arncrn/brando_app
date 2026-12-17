@@ -9,6 +9,12 @@ const packageRouter = require('./controllers/packages');
 const orderRouter = require('./controllers/orders');
 const customerRouter = require('./controllers/customers');
 const itemRouter = require('./controllers/items');
+const { receiptImportRouter } = require('./controllers/receipt-import');
+const { receiptImports } = require('./models/receipt-imports');
+const { receiptImportPhotos } = require('./lib/receipt-import-photos');
+const { createPool } = require('./lib/db-query');
+const { requiresAuthentication } = require('./utils/middleware');
+const config = require('./lib/config');
 
 const app = express();
 const http = require('http').Server(app);
@@ -20,6 +26,11 @@ app.use(cookieParser());
 app.use(cors({ credentials: true }));
 
 app.use(express.static('public'));
+app.use('/receipts/import', receiptImportRouter({
+  imports: receiptImports(createPool()),
+  photos: receiptImportPhotos(config),
+  authenticate: requiresAuthentication,
+}));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

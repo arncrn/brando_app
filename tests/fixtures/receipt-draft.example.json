@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "receipt": {
+    "store": "Example Outfitters",
+    "purchaseDate": "2026-05-23",
+    "transactionNumber": "000187",
+    "currency": "USD",
+    "subtotalCents": 4999,
+    "taxCents": 400,
+    "totalCents": 5399,
+    "taxRateBps": 800,
+    "taxTreatment": "single-rate"
+  },
+  "lines": [
+    { "id": "L1", "sku": "004812", "quantity": 2, "netCents": 4999 }
+  ],
+  "items": [
+    {
+      "receiptLineId": "L1",
+      "tagNumber": "004812",
+      "brand": "Example Outfitters",
+      "type": "Sweater",
+      "size": "M",
+      "colors": "Black",
+      "gender": "women",
+      "location": "usa",
+      "purchasePriceCents": 2499,
+      "photoFilename": "sweater-m.jpg"
+    },
+    {
+      "receiptLineId": "L1",
+      "tagNumber": "004812",
+      "brand": "Example Outfitters",
+      "type": "Sweater",
+      "size": "L",
+      "colors": "Black",
+      "gender": "women",
+      "location": "usa",
+      "purchasePriceCents": 2500,
+      "photoFilename": null
+    }
+  ],
+  "reviewNotes": []
+}

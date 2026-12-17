@@ -14,7 +14,7 @@ function requiresAuthentication(req, res, next) {
   try {
     req.user = jwt.verify(token, secretKey);
     if (req.user.userName === 'alla') {
-      res.redirect('/packages/view');
+      return res.redirect('/packages/view');
     }
     next();
   } catch (error) {
