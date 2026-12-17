@@ -9,7 +9,12 @@ Use the photos and defaults supplied in this conversation. Ask for the receipt p
 
 ## Prepare the draft
 
-Before choosing item types or colors, read **Allowed types and colors** on Brando's authenticated **Import Receipt** page (use the approved browser and sign-in flow below), or use the current list supplied by the user. Select only exact labels from `types` and `colors`. Use a general existing label when it clearly describes the item; do not invent descriptive labels. Put multiple supported colors in one comma-separated string (for example `Black, White`). If the list isn't available or no supported label is a good match, leave the field `null` and explain in `reviewNotes` so the user can choose in Brando.
+Use only exact labels from Brando's approved receipt-import list. If the browser is available, use **Allowed types and colors** on the authenticated **Import Receipt** page as the current list. Otherwise use these defaults:
+
+- Types: Backpack, Bag, Belt, Dress, Gloves, Hat, Jacket, Jewelry, Pajamas, Panties, Pants, Shoes, Shorts, Skirt, Sunglasses, Swimsuit, Top, Umbrella.
+- Colors: Black, Blue, Brown, Gold, Gray, Green, Navy, Orange, Peach, Pink, Purple, Red, Silver, Tan, White, Yellow.
+
+Use a general approved label when it clearly describes the item (for example, a sweater is a `Top`). Do not invent descriptive labels or use historical labels outside the approved list. Put multiple supported colors in one comma-separated string (for example `Black, White`). If no approved label is a good match, leave the field `null` and explain in `reviewNotes` so the user can choose in Brando.
 
 1. Use the version 1 shape below; no repository fixture or schema lookup is needed. Keep every field and add no others. Use `null` for missing or unreadable facts and record unresolved fields or matches in `reviewNotes`, with the relevant receipt line or photo when available.
 2. Read the store, purchase date (`YYYY-MM-DD`), transaction number, currency, merchandise subtotal, tax, and total from the receipt. Do not include payment details, addresses, or loyalty numbers. Version 1 supports USD only. For a different or unclear currency, don't convert or label it USD; use `null` and explain in `reviewNotes`.
@@ -44,7 +49,7 @@ The following values are fictional. Use the field names and types, not the examp
     "receiptLineId": "L1",
     "tagNumber": "004812",
     "brand": "Example Outfitters",
-    "type": "Sweater",
+    "type": "Top",
     "size": "M",
     "colors": "Black",
     "gender": "women",

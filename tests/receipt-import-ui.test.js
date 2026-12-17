@@ -4,15 +4,14 @@ const { webcrypto } = require('crypto');
 const { JSDOM } = require('jsdom');
 const Handlebars = require('handlebars');
 const { reviewReceiptDraft } = require('../lib/receipt-draft');
-const { reviewItemChoices } = require('../lib/item-choices');
+const { approvedImportChoices, reviewItemChoices } = require('../lib/item-choices');
 const example = require('./fixtures/receipt-draft.example.json');
 
 const source = (file) => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 function loadPage() {
-  const choices = { types: ['Shirt', 'Sweater'], colors: ['Black', 'ivory'] };
   const html = Handlebars.compile(source('views/receipt-import.handlebars'))({
-    photosConfigured: false, itemChoices: JSON.stringify(choices),
+    photosConfigured: false, itemChoices: JSON.stringify(approvedImportChoices),
   });
   const dom = new JSDOM(html, { url: 'http://localhost/receipts/import', runScripts: 'outside-only' });
   const { window } = dom;
@@ -25,7 +24,7 @@ function loadPage() {
     const result = { batchId, receiptId: 42, photos: [{ itemId: 1, filename: 'sweater-m.jpg', status: 'waiting' }] };
     if (url.endsWith('/preview')) {
       const review = reviewReceiptDraft(draft, { photoFilenames });
-      const issues = reviewItemChoices(draft.items, choices);
+      const issues = reviewItemChoices(draft.items);
       return { ok: true, json: async () => ({ ready: review.ready && !issues.length, issues: [...review.issues, ...issues] }) };
     }
     return { ok: true, json: async () => result };
@@ -123,7 +122,7 @@ test('a malformed paste cannot save the previously reviewed draft', async () => 
   } finally { window.close(); }
 });
 
-test('corrects unfamiliar labels using only the existing type and color choices', async () => {
+test('corrects unfamiliar labels using only approved type and color choices', async () => {
   const dom = loadPage();
   const { window } = dom;
   const get = (id) => window.document.getElementById(id);
@@ -135,15 +134,15 @@ test('corrects unfamiliar labels using only the existing type and color choices'
     await until(() => get('import-issues').textContent.includes('Soft ivory marl'));
     const type = get('draft-items-0--type');
     const colors = get('draft-items-0--colors');
-    expect([...type.options].map(({ value }) => value)).toEqual(['', 'Shirt', 'Sweater']);
-    expect([...colors.options].map(({ value }) => value)).toEqual(['Black', 'ivory']);
+    expect([...type.options].map(({ value }) => value)).toEqual(['', ...approvedImportChoices.types]);
+    expect([...colors.options].map(({ value }) => value)).toEqual(approvedImportChoices.colors);
     expect(get('import-save').disabled).toBe(true);
-    type.value = 'Sweater';
+    type.value = 'Top';
     type.dispatchEvent(new window.Event('change'));
-    for (const option of colors.options) option.selected = true;
+    for (const option of colors.options) option.selected = ['Black', 'White'].includes(option.value);
     colors.dispatchEvent(new window.Event('change'));
     await until(() => !get('import-save').disabled);
     const [, { body }] = window.fetch.mock.calls[window.fetch.mock.calls.length - 1];
-    expect(JSON.parse(body).draft.items[0]).toMatchObject({ type: 'Sweater', colors: 'Black, ivory' });
+    expect(JSON.parse(body).draft.items[0]).toMatchObject({ type: 'Top', colors: 'Black, White' });
   } finally { window.close(); }
 });

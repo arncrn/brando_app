@@ -1,5 +1,5 @@
 const { createHash, randomBytes } = require('crypto');
-const { readItemChoices, reviewItemChoices, splitColors } = require('../lib/item-choices');
+const { reviewItemChoices, splitColors } = require('../lib/item-choices');
 
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
@@ -83,7 +83,7 @@ function receiptImports(pool) {
         if (match) return { conflict: 'possible_duplicate', receiptId: match.id };
       }
 
-      const issues = reviewItemChoices(items, await readItemChoices(db));
+      const issues = reviewItemChoices(items);
       if (issues.length) return { ready: false, issues };
 
       const { rows: [savedReceipt] } = await db.query(`INSERT INTO receipts (store, tax, purchase_date)
@@ -130,7 +130,7 @@ function receiptImports(pool) {
     return rowCount ? 'attached' : 'superseded';
   }
 
-  return { save, find, findPhoto, markUploaded, attach, itemChoices: () => readItemChoices(pool) };
+  return { save, find, findPhoto, markUploaded, attach };
 }
 
 module.exports = { receiptImports };

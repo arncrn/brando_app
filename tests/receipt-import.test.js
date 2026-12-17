@@ -35,7 +35,7 @@ const payload = (draft = fixture(), id = batchId(1)) => ({ batchId: id, draft, p
 
 test('preview requires authorization and the import request header and never calls persistence', async () => {
   const save = jest.fn();
-  const api = mount({ save, itemChoices: async () => ({ types: ['Sweater'], colors: ['Black'] }) });
+  const api = mount({ save });
   await api.post('/receipts/import/preview').send(payload()).expect(401);
   await api.post('/receipts/import/preview').set('X-Test-User', '1').send(payload()).expect(403);
   const draft = fixture();
@@ -75,31 +75,43 @@ const socket = process.env.BRANDO_IMPORT_TEST_SOCKET;
 
   afterAll(async () => { if (pool) await pool.end(); });
 
-  test('shows the authenticated importer the choices from existing inventory', async () => {
+  test('shows the authenticated importer only the approved choices, regardless of existing inventory', async () => {
     await api.get('/receipts/import').expect(401);
     const page = await api.get('/receipts/import').set('X-Test-User', '1').expect(200);
     const dom = new JSDOM(page.text);
     try {
       const choices = dom.window.document.getElementById('import-item-choices');
       expect(choices.readOnly).toBe(true);
-      expect(JSON.parse(choices.value)).toEqual({ types: ['Sweater'], colors: ['Black', 'ivory'] });
+      expect(JSON.parse(choices.value)).toEqual({
+        types: [
+          'Backpack', 'Bag', 'Belt', 'Dress', 'Gloves', 'Hat', 'Jacket', 'Jewelry', 'Pajamas',
+          'Panties', 'Pants', 'Shoes', 'Shorts', 'Skirt', 'Sunglasses', 'Swimsuit', 'Top', 'Umbrella',
+        ],
+        colors: [
+          'Black', 'Blue', 'Brown', 'Gold', 'Gray', 'Green', 'Navy', 'Orange',
+          'Peach', 'Pink', 'Purple', 'Red', 'Silver', 'Tan', 'White', 'Yellow',
+        ],
+      });
     } finally { dom.window.close(); }
   });
 
-  test('flags new labels in preview and save, then stores existing choices exactly', async () => {
+  test('rejects unapproved historical labels and accepts approved labels not in inventory', async () => {
     const draft = fixture();
-    draft.items[0].type = 'Ribbed cotton sweater';
-    draft.items[0].colors = 'Black, Warm off-white';
+    draft.items[0].type = 'Sweater';
+    draft.items[0].colors = 'Black, ivory';
     const preview = await apiPost(api, '/preview').send(payload(draft)).expect(200);
     expect(preview.body).toMatchObject({ ready: false, issues: [{ path: 'items[0].type' }, { path: 'items[0].colors' }] });
     await apiPost(api, '').send(payload(draft)).expect(422);
     expect((await pool.query('SELECT count(*)::int AS count FROM receipts')).rows[0].count).toBe(0);
 
-    draft.items[0].type = 'Sweater';
-    draft.items[0].colors = 'Black,ivory';
+    draft.items[0].type = 'Pajamas';
+    draft.items[0].colors = 'Black,Yellow';
     await apiPost(api, '').send(payload(draft)).expect(201);
-    const { rows } = await pool.query('SELECT type, colors FROM clothing WHERE id = 1');
-    expect(rows).toEqual([{ type: 'Sweater', colors: 'Black, ivory' }]);
+    const { rows } = await pool.query('SELECT id, type, colors FROM clothing WHERE id IN (-1, 1) ORDER BY id');
+    expect(rows).toEqual([
+      { id: -1, type: 'Sweater', colors: 'Black, ivory' },
+      { id: 1, type: 'Pajamas', colors: 'Black, Yellow' },
+    ]);
   });
 
   test('saves linked in-stock items and handles concurrent replays of a transaction without duplication', async () => {

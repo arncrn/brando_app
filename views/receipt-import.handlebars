@@ -7,7 +7,7 @@
     <section class="p-3 border rounded mb-3" id="import-files">
       <details class="mb-3">
         <summary>Allowed types and colors</summary>
-        <p class="text-muted mb-2">Copy these existing Brando labels into your AI chat, or have the assistant read them here before it drafts the receipt.</p>
+        <p class="text-muted mb-2">Copy these approved import labels into your AI chat, or have the assistant read them here before it drafts the receipt.</p>
         <label class="d-block" for="import-item-choices">Brando item choices (JSON)</label>
         <textarea id="import-item-choices" class="form-control" rows="7" readonly>{{itemChoices}}</textarea>
       </details>
@@ -31,7 +31,7 @@
       <div id="import-lines" class="table-responsive"></div>
       <button id="import-add-line" type="button" class="btn btn-outline-secondary mb-3">Add receipt line</button>
       <h3>Inventory items</h3>
-      <p>Each row is one physical item. Choose an existing type and one or more existing colors, and check the photo before saving.</p>
+      <p>Each row is one physical item. Choose an approved type and one or more approved colors, and check the photo before saving.</p>
       <div id="import-items" class="table-responsive"></div>
       <button id="import-add-item" type="button" class="btn btn-outline-secondary mb-3">Add item</button>
       <datalist id="import-photo-names"></datalist>
