@@ -1,4 +1,5 @@
 const { createHash, randomBytes } = require('crypto');
+const { readItemChoices, reviewItemChoices, splitColors } = require('../lib/item-choices');
 
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
@@ -82,6 +83,9 @@ function receiptImports(pool) {
         if (match) return { conflict: 'possible_duplicate', receiptId: match.id };
       }
 
+      const issues = reviewItemChoices(items, await readItemChoices(db));
+      if (issues.length) return { ready: false, issues };
+
       const { rows: [savedReceipt] } = await db.query(`INSERT INTO receipts (store, tax, purchase_date)
         VALUES ($1, $2, $3) RETURNING id`, [receipt.store, decimal(receipt.taxRateBps), receipt.purchaseDate]);
       const receiptId = savedReceipt.id;
@@ -93,8 +97,8 @@ function receiptImports(pool) {
         const { rows: [savedItem] } = await db.query(`INSERT INTO clothing
           (receipt_id, tag_number, brand, type, size, colors, gender, location, purchase_price, in_stock)
           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,true) RETURNING id`,
-        [receiptId, item.tagNumber, label(item.brand), label(item.type), label(item.size), label(item.colors),
-          item.gender, item.location, decimal(item.purchasePriceCents)]);
+        [receiptId, item.tagNumber, label(item.brand), item.type, label(item.size),
+          [...new Set(splitColors(item.colors))].join(', '), item.gender, item.location, decimal(item.purchasePriceCents)]);
         if (item.photoFilename) {
           const key = `receipt-import-${randomBytes(16).toString('hex')}.png`;
           await db.query(`INSERT INTO receipt_import_photos (batch_id, item_id, filename, picture_key)
@@ -126,7 +130,7 @@ function receiptImports(pool) {
     return rowCount ? 'attached' : 'superseded';
   }
 
-  return { save, find, findPhoto, markUploaded, attach };
+  return { save, find, findPhoto, markUploaded, attach, itemChoices: () => readItemChoices(pool) };
 }
 
 module.exports = { receiptImports };

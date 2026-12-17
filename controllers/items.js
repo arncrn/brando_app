@@ -490,8 +490,7 @@ itemRouter.get(
 
 itemRouter.get('/add', requiresAuthentication, async (req, res) => {
   let brands = await Clothing.getBrands();
-  let types = await Clothing.getTypes();
-  let colors = await Clothing.getColors();
+  let { types, colors } = await Clothing.getItemChoices();
   res.render('create-item', {
     brands,
     types,

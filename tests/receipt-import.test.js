@@ -1,6 +1,8 @@
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
+const exphbs = require('express-handlebars');
+const { JSDOM } = require('jsdom');
 const { Pool } = require('pg');
 const supertest = require('supertest');
 const { receiptImportRouter } = require('../controllers/receipt-import');
@@ -21,6 +23,8 @@ function authenticate(req, res, next) {
 
 function mount(imports) {
   const app = express();
+  app.engine('handlebars', exphbs({ defaultLayout: false }));
+  app.set('view engine', 'handlebars');
   app.use('/receipts/import', receiptImportRouter({ imports, photos, authenticate }));
   return supertest(app);
 }
@@ -31,7 +35,7 @@ const payload = (draft = fixture(), id = batchId(1)) => ({ batchId: id, draft, p
 
 test('preview requires authorization and the import request header and never calls persistence', async () => {
   const save = jest.fn();
-  const api = mount({ save });
+  const api = mount({ save, itemChoices: async () => ({ types: ['Sweater'], colors: ['Black'] }) });
   await api.post('/receipts/import/preview').send(payload()).expect(401);
   await api.post('/receipts/import/preview').set('X-Test-User', '1').send(payload()).expect(403);
   const draft = fixture();
@@ -62,12 +66,41 @@ const socket = process.env.BRANDO_IMPORT_TEST_SOCKET;
   });
 
   beforeEach(async () => {
-    await pool.query('TRUNCATE receipt_import_photos, receipt_imports, clothing, receipts RESTART IDENTITY');
+    await pool.query(`TRUNCATE receipt_import_photos, receipt_imports, clothing, receipts RESTART IDENTITY;
+      INSERT INTO clothing (id, brand, type, size, colors, purchase_price)
+      VALUES (-1, 'Example Outfitters', 'Sweater', 'M', 'Black, ivory', 15.00);`);
     photos.isProcessed.mockReset().mockResolvedValue(false);
     photos.upload.mockReset().mockResolvedValue();
   });
 
   afterAll(async () => { if (pool) await pool.end(); });
+
+  test('shows the authenticated importer the choices from existing inventory', async () => {
+    await api.get('/receipts/import').expect(401);
+    const page = await api.get('/receipts/import').set('X-Test-User', '1').expect(200);
+    const dom = new JSDOM(page.text);
+    try {
+      const choices = dom.window.document.getElementById('import-item-choices');
+      expect(choices.readOnly).toBe(true);
+      expect(JSON.parse(choices.value)).toEqual({ types: ['Sweater'], colors: ['Black', 'ivory'] });
+    } finally { dom.window.close(); }
+  });
+
+  test('flags new labels in preview and save, then stores existing choices exactly', async () => {
+    const draft = fixture();
+    draft.items[0].type = 'Ribbed cotton sweater';
+    draft.items[0].colors = 'Black, Warm off-white';
+    const preview = await apiPost(api, '/preview').send(payload(draft)).expect(200);
+    expect(preview.body).toMatchObject({ ready: false, issues: [{ path: 'items[0].type' }, { path: 'items[0].colors' }] });
+    await apiPost(api, '').send(payload(draft)).expect(422);
+    expect((await pool.query('SELECT count(*)::int AS count FROM receipts')).rows[0].count).toBe(0);
+
+    draft.items[0].type = 'Sweater';
+    draft.items[0].colors = 'Black,ivory';
+    await apiPost(api, '').send(payload(draft)).expect(201);
+    const { rows } = await pool.query('SELECT type, colors FROM clothing WHERE id = 1');
+    expect(rows).toEqual([{ type: 'Sweater', colors: 'Black, ivory' }]);
+  });
 
   test('saves linked in-stock items and handles concurrent replays of a transaction without duplication', async () => {
     const results = await Promise.all([
@@ -114,7 +147,8 @@ const socket = process.env.BRANDO_IMPORT_TEST_SOCKET;
     draft.receipt.totalCents = 110699;
     await apiPost(api, '').send(payload(draft)).expect(422);
     for (const table of ['receipts', 'clothing', 'receipt_imports', 'receipt_import_photos']) {
-      expect((await pool.query(`SELECT count(*)::int AS count FROM ${table}`)).rows[0].count).toBe(0);
+      const where = table === 'clothing' ? ' WHERE receipt_id IS NOT NULL' : '';
+      expect((await pool.query(`SELECT count(*)::int AS count FROM ${table}${where}`)).rows[0].count).toBe(0);
     }
   });
 
@@ -141,6 +175,6 @@ const socket = process.env.BRANDO_IMPORT_TEST_SOCKET;
     const completed = await apiPost(api, `${route}/check`).send({}).expect(200);
     expect(completed.body.status).toBe('attached');
     expect((await pool.query('SELECT picture FROM clothing WHERE id = 1')).rows[0].picture).toBe(key);
-    expect((await pool.query('SELECT count(*)::int AS count FROM clothing')).rows[0].count).toBe(2);
+    expect((await pool.query('SELECT count(*)::int AS count FROM clothing WHERE receipt_id IS NOT NULL')).rows[0].count).toBe(2);
   });
 });

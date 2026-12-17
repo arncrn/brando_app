@@ -1,4 +1,5 @@
 const { dbQuery } = require("../lib/db-query");
+const { readItemChoices } = require('../lib/item-choices');
 
 const FIND_ITEM_TEXT = `SELECT clothing.id, size, brand, type, colors, receipt_id,
 tag_number, purchase_price, sold_price, package_id, order_id, extra_info, 
@@ -328,33 +329,8 @@ const getBrands = async () => {
   return Object.keys(brandObj);
 }
 
-const getTypes = async () => {
-  let typeObj = {};
-  let items = await getAll();
-  items.forEach(item => {
-    let type = item.type;
-    if (!typeObj[type]) {
-      typeObj[type] = type;
-    }
-  })
-
-  return Object.keys(typeObj);
-}
-
-const getColors = async () => {
-  let colorObj = {};
-  let items = await getAll();
-  items.forEach(item => {
-    let colors = item.colors.split(', ');
-    colors.forEach(color => {
-      if (!colorObj[color]) {
-        colorObj[color] = color;
-      }
-    })
-  })
-
-  return Object.keys(colorObj);
-}
+const getItemChoices = () => readItemChoices({ query: dbQuery });
+const getTypes = async () => (await getItemChoices()).types;
 
 const editSoldTo = async (itemId, soldTo) => {
   const UPDATE_SOLD_TO = "UPDATE clothing SET sold_to = $1 WHERE id = $2";
@@ -415,7 +391,7 @@ module.exports = {
   updatePending,
   updateGroupShippingCost,
   destroy,
-  getColors,
+  getItemChoices,
   getBrands,
   getTypes,
   editSoldTo,

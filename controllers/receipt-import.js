@@ -1,6 +1,7 @@
 const express = require('express');
 const multer = require('multer');
 const { reviewReceiptDraft } = require('../lib/receipt-draft');
+const { reviewItemChoices } = require('../lib/item-choices');
 const { MAX_PHOTO_BYTES, imageType } = require('../lib/receipt-import-photos');
 
 const BATCH_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -29,7 +30,10 @@ function receiptImportRouter({ imports, photos, authenticate }) {
 
   const handle = (run) => (req, res, next) => Promise.resolve(run(req, res)).catch(next);
   const userId = (req) => Number(req.user.userID);
-  router.get('/', (req, res) => res.render('receipt-import', { photosConfigured: Boolean(photos) }));
+  router.get('/', handle(async (req, res) => {
+    const itemChoices = await imports.itemChoices();
+    res.render('receipt-import', { photosConfigured: Boolean(photos), itemChoices: JSON.stringify(itemChoices, null, 2) });
+  }));
 
   function review(req, res, next) {
     const { draft, photoFilenames } = req.body || {};
@@ -41,7 +45,10 @@ function receiptImportRouter({ imports, photos, authenticate }) {
     next();
   }
 
-  router.post('/preview', review, (req, res) => res.json(req.draftReview));
+  router.post('/preview', review, handle(async (req, res) => {
+    const issues = reviewItemChoices((req.body.draft || {}).items, await imports.itemChoices());
+    return res.json({ ready: req.draftReview.ready && issues.length === 0, issues: [...req.draftReview.issues, ...issues] });
+  }));
   router.post('/', review, handle(async (req, res) => {
     if (!req.draftReview.ready) return res.status(422).json(req.draftReview);
     if (typeof req.body.batchId !== 'string' || !BATCH_ID.test(req.body.batchId)) {
@@ -52,6 +59,7 @@ function receiptImportRouter({ imports, photos, authenticate }) {
       allowPossibleDuplicate: req.body.allowPossibleDuplicate === true,
     });
     if (batch.conflict) return res.status(409).json({ ...batch, message: conflictMessages[batch.conflict] });
+    if (batch.ready === false) return res.status(422).json(batch);
     return res.status(batch.replay ? 200 : 201).json(batch);
   }));
 

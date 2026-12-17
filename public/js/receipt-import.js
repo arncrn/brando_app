@@ -5,6 +5,8 @@
   const MAX_DRAFT_BYTES = 200 * 1024;
   const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
   const MAX_ROWS = 100;
+  const el = (id) => document.getElementById(`import-${id}`);
+  const itemChoices = JSON.parse(el('item-choices').value);
   const receiptFields = [
     ['store', 'Store'], ['purchaseDate', 'Purchase date', 'date'], ['transactionNumber', 'Transaction number'],
     ['currency', 'Currency'], ['subtotalCents', 'Subtotal ($)', 'dollars'], ['taxCents', 'Tax ($)', 'dollars'],
@@ -16,11 +18,11 @@
   ];
   const itemFields = [
     ['receiptLineId', 'Receipt line', 'import-line-ids'], ['tagNumber', 'Tag number'], ['brand', 'Brand'],
-    ['type', 'Type'], ['size', 'Size'], ['colors', 'Colors'], ['gender', 'Gender', [['women', 'Women'], ['men', 'Men']]],
+    ['type', 'Type', 'inventory-type'], ['size', 'Size'], ['colors', 'Colors', 'inventory-colors'],
+    ['gender', 'Gender', [['women', 'Women'], ['men', 'Men']]],
     ['location', 'Location', ['usa', 'ukraine', 'alla', 'traveling', 'box'].map((value) => [value, value])],
     ['purchasePriceCents', 'Price ($)', 'dollars'], ['photoFilename', 'Inventory photo', 'import-photo-names'],
   ];
-  const el = (id) => document.getElementById(`import-${id}`);
   const make = (tag, text, className) => {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
@@ -90,21 +92,36 @@
 
   function editable(record, path, [key, label, kind]) {
     const at = `${path}.${key}`;
-    const control = make(Array.isArray(kind) ? 'select' : 'input', '', 'form-control form-control-sm');
+    const isType = kind === 'inventory-type';
+    const isColors = kind === 'inventory-colors';
+    const labels = isType ? itemChoices.types : itemChoices.colors;
+    const isSelect = isType || isColors || Array.isArray(kind);
+    const control = make(isSelect ? 'select' : 'input', '', 'form-control form-control-sm');
     const original = record[key];
     control.id = `draft-${at.replace(/[^a-zA-Z0-9]/g, '-')}`;
     control.setAttribute('aria-label', label);
-    if (Array.isArray(kind)) {
-      control.add(new Option('— Select —', ''));
-      kind.forEach(([value, name]) => control.add(new Option(name, value)));
-      if (original && !kind.some(([value]) => value === original)) control.add(new Option(String(original), String(original)));
-    } else if (kind === 'date') control.type = 'date';
-    else if (kind === 'dollars' || kind === 'integer') control.inputMode = kind === 'dollars' ? 'decimal' : 'numeric';
-    else if (kind) control.setAttribute('list', kind);
-    control.value = original === null || original === undefined ? '' :
-      (kind === 'dollars' && typeof original === 'number' ? (original / 100).toFixed(2) : String(original));
-    control.addEventListener('input', () => {
-      record[key] = valueFor(control.value, kind);
+    if (isColors) {
+      control.multiple = true;
+      control.size = Math.min(4, Math.max(2, labels.length));
+      const selected = typeof original === 'string' ? original.split(',').map((color) => color.trim()) : [];
+      const allKnown = selected.every((color) => labels.includes(color));
+      labels.forEach((color) => control.add(new Option(color, color, false, allKnown && selected.includes(color))));
+    } else {
+      if (isType || Array.isArray(kind)) {
+        control.add(new Option('— Select —', ''));
+        if (isType) labels.forEach((type) => control.add(new Option(type, type)));
+        else {
+          kind.forEach(([value, name]) => control.add(new Option(name, value)));
+          if (original && !kind.some(([value]) => value === original)) control.add(new Option(String(original), String(original)));
+        }
+      } else if (kind === 'date') control.type = 'date';
+      else if (kind === 'dollars' || kind === 'integer') control.inputMode = kind === 'dollars' ? 'decimal' : 'numeric';
+      else if (kind) control.setAttribute('list', kind);
+      control.value = original === null || original === undefined || (isType && !labels.includes(original)) ? '' :
+        (kind === 'dollars' && typeof original === 'number' ? (original / 100).toFixed(2) : String(original));
+    }
+    control.addEventListener(isSelect ? 'change' : 'input', () => {
+      record[key] = isColors ? Array.from(control.selectedOptions, ({ value }) => value).join(', ') || null : valueFor(control.value, kind);
       if (path.startsWith('lines') && (key === 'id' || key === 'sku')) lineOptions();
       if (key === 'photoFilename') previewImage(control.closest('td'), record);
       scheduleReview();
