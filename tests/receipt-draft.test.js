@@ -46,13 +46,41 @@ test('rejects a receipt subtotal and total that do not reconcile', () => {
   expect(issuePaths(result)).toEqual(expect.arrayContaining(['receipt.subtotalCents', 'receipt.totalCents']));
 });
 
-test('blocks tax that Brando cannot represent without changing item costs', () => {
+test.each([
+  [300, true],
+  [1300, true],
+  [299, false],
+  [1301, false],
+])('with 800¢ computed tax and %i¢ printed tax, ready is %s', (taxCents, ready) => {
   const draft = fixture();
-  draft.receipt.taxCents = 399;
-  draft.receipt.totalCents = 5398;
-  expect(issuePaths(review(draft))).toContain('receipt.taxCents');
+  for (const item of draft.items) item.purchasePriceCents = 5000;
+  draft.lines[0].netCents = draft.receipt.subtotalCents = 10000;
+  draft.receipt.taxCents = taxCents;
+  draft.receipt.totalCents = draft.receipt.subtotalCents + taxCents;
+  expect(review(draft)).toEqual({
+    ready,
+    issues: ready ? [] : [{
+      path: 'receipt.taxCents',
+      kind: 'review',
+      message: `Brando would calculate 800¢ in item tax; the receipt shows ${taxCents}¢.`,
+    }],
+  });
+});
+
+test('still requires the subtotal and printed tax to add up to the printed total exactly', () => {
+  const draft = fixture();
+  draft.receipt.taxCents -= 1;
+  const result = review(draft);
+  expect(result.ready).toBe(false);
+  expect(issuePaths(result)).toEqual(['receipt.totalCents']);
+});
+
+test('blocks mixed tax treatment even when the tax amounts match', () => {
+  const draft = fixture();
   draft.receipt.taxTreatment = 'mixed';
-  expect(issuePaths(review(draft))).toContain('receipt.taxTreatment');
+  const result = review(draft);
+  expect(result.ready).toBe(false);
+  expect(issuePaths(result)).toEqual(['receipt.taxTreatment']);
 });
 
 test('keeps zero tax and optional missing identifiers or photos', () => {

@@ -46,6 +46,24 @@ test('preview requires authorization and the import request header and never cal
   expect(save).not.toHaveBeenCalled();
 });
 
+test('previews and accepts the save when rounded item tax is four cents above the printed tax', async () => {
+  const save = jest.fn().mockResolvedValue({ receiptId: 42 });
+  const api = mount({ save });
+  const draft = fixture();
+  const prices = [3150, 4724, 4724, 6216, 8137, 20896, 6563, 4988, 4987, 10395, 9240, 11256];
+  Object.assign(draft.receipt, { subtotalCents: 95276, taxCents: 7742, totalCents: 103018, taxRateBps: 813 });
+  draft.lines = prices.map((netCents, index) => ({ id: `L${index + 1}`, sku: null, quantity: 1, netCents }));
+  draft.items = draft.lines.map(({ id, netCents }) => ({
+    ...draft.items[0], receiptLineId: id, purchasePriceCents: netCents,
+  }));
+
+  const preview = await apiPost(api, '/preview').send(payload(draft)).expect(200);
+  expect(preview.body).toEqual({ ready: true, issues: [] });
+  expect(save).not.toHaveBeenCalled();
+  await apiPost(api, '').send(payload(draft)).expect(201);
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({ draft }));
+});
+
 const socket = process.env.BRANDO_IMPORT_TEST_SOCKET;
 (socket ? describe : describe.skip)('import against a disposable PostgreSQL database', () => {
   let pool;
